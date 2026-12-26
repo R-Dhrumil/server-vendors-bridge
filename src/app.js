@@ -9,6 +9,7 @@ const logger = require('./config/logger');
 const { globalRateLimiter } = require('./middleware/rateLimiter');
 const errorHandler = require('./middleware/errorHandler');
 const routes = require('./routes');
+const healthRoutes = require('./routes/health.routes');
 
 const app = express();
 
@@ -51,14 +52,7 @@ app.use(morgan(env.nodeEnv === 'production' ? 'combined' : 'dev', {
 app.use('/api', globalRateLimiter);
 
 // ─── Health Check ────────────────────────────────────────────────────────────
-app.get('/health', (req, res) => {
-  res.json({
-    status: 'ok',
-    service: 'VendorBridge API',
-    version: '1.0.0',
-    timestamp: new Date().toISOString(),
-  });
-});
+app.use('/health', healthRoutes);
 
 // ─── API Routes ──────────────────────────────────────────────────────────────
 app.use('/api', routes);
