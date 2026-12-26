@@ -21,15 +21,14 @@ const authenticate = async (req, res, next) => {
       return next(new AppError('Invalid token session', 401));
     }
 
-    const session = await authSessionRepository.findActiveById(decoded.sid);
+    const session = await authSessionRepository.touchActiveById(decoded.sid, decoded.id);
 
-    if (!session || session.user_id !== decoded.id) {
+    if (!session) {
       return next(new AppError('Session expired or revoked', 401));
     }
 
     req.user = decoded;
     req.session = session;
-    await authSessionRepository.touch(session.id);
     next();
   } catch (err) {
     if (err.name === 'TokenExpiredError') {

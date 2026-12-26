@@ -88,8 +88,7 @@ async function ensureVendorUserIdColumn() {
   if (!error) return;
 
   if (String(error.message).includes('user_id')) {
-    warn('vendors.user_id column missing — vendor portal will not work until you run docs/schema.sql or:');
-    warn('  ALTER TABLE public.vendors ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES public.users(id) ON DELETE SET NULL;');
+    warn('vendors.user_id column missing — run npm run db:init from the server directory first.');
   }
 }
 
@@ -288,10 +287,10 @@ async function createRfq({ rfq_number, title, description, deadline, status, cre
     const { error: itemsError } = await supabase.from('rfq_items').insert(
       items.map((item) => ({
         rfq_id: rfq.id,
-        item_name: item.product_name,
-        description: item.notes || null,
+        product_name: item.product_name,
         quantity: item.quantity,
-        uom: item.unit || 'units',
+        unit: item.unit || 'units',
+        notes: item.notes || null,
       })),
     );
     if (itemsError) fail(`RFQ items ${rfq_number}: ${itemsError.message}`);
@@ -328,11 +327,10 @@ async function createQuotation({ rfq_id, vendor_id, total_amount, delivery_days,
     const { error: itemsError } = await supabase.from('quotation_items').insert(
       items.map((item) => ({
         quotation_id: quotation.id,
-        item_name: item.product_name,
-        description: item.notes || null,
+        product_name: item.product_name,
         quantity: item.quantity,
         unit_price: item.unit_price,
-        total_price: item.unit_price * item.quantity,
+        notes: item.notes || null,
       })),
     );
     if (itemsError) fail(`Quotation items: ${itemsError.message}`);
@@ -458,7 +456,7 @@ async function seedWorkflow({ userIds, vendorIds }) {
     ],
   });
 
-  await supabase.from('approvals').insert({
+  const { error: pendingApprovalError } = await supabase.from('approvals').insert({
     rfq_id: rfqPendingApprovalId,
     quotation_id: quotePending,
     approver_id: managerId,
@@ -466,6 +464,7 @@ async function seedWorkflow({ userIds, vendorIds }) {
     level: 1,
     comments: null,
   });
+  if (pendingApprovalError) fail(`Pending approval: ${pendingApprovalError.message}`);
 
   // 5) Awarded RFQ — approved, PO issued, invoice pending
   const rfqAwardedId = await createRfq({
@@ -495,7 +494,7 @@ async function seedWorkflow({ userIds, vendorIds }) {
     ],
   });
 
-  await supabase.from('approvals').insert({
+  const { error: approvedApprovalError } = await supabase.from('approvals').insert({
     rfq_id: rfqAwardedId,
     quotation_id: quoteAwarded,
     approver_id: managerId,
@@ -505,6 +504,7 @@ async function seedWorkflow({ userIds, vendorIds }) {
     decided_by: managerId,
     decided_at: daysAgo(2),
   });
+  if (approvedApprovalError) fail(`Approved approval: ${approvedApprovalError.message}`);
 
   const { data: po, error: poError } = await supabase
     .from('purchase_orders')
@@ -523,7 +523,7 @@ async function seedWorkflow({ userIds, vendorIds }) {
 
   if (poError) fail(`PO: ${poError.message}`);
 
-  await supabase.from('invoices').insert({
+  const { error: pendingInvoiceError } = await supabase.from('invoices').insert({
     invoice_number: `INV-${year}-SEED-001`,
     po_id: po.id,
     vendor_id: vendor2,
@@ -533,6 +533,7 @@ async function seedWorkflow({ userIds, vendorIds }) {
     status: 'pending_review',
     due_date: daysFromNow(15),
   });
+  if (pendingInvoiceError) fail(`Pending invoice: ${pendingInvoiceError.message}`);
 
   // 6) Completed cycle — paid invoice
   const rfqCompletedId = await createRfq({
@@ -579,7 +580,7 @@ async function seedWorkflow({ userIds, vendorIds }) {
 
   if (po2Error) fail(`PO 2: ${po2Error.message}`);
 
-  await supabase.from('invoices').insert({
+  const { error: paidInvoiceError } = await supabase.from('invoices').insert({
     invoice_number: `INV-${year}-SEED-002`,
     po_id: po2.id,
     vendor_id: vendor1,
@@ -589,6 +590,7 @@ async function seedWorkflow({ userIds, vendorIds }) {
     status: 'paid',
     due_date: daysAgo(5),
   });
+  if (paidInvoiceError) fail(`Paid invoice: ${paidInvoiceError.message}`);
 
   // 7) Cancelled RFQ — filter testing
   await createRfq({
@@ -644,7 +646,7 @@ async function seedWorkflow({ userIds, vendorIds }) {
     ],
   });
 
-  await supabase.from('approvals').insert({
+  const { error: rejectedApprovalError } = await supabase.from('approvals').insert({
     rfq_id: rfqRejectedId,
     quotation_id: quoteRejected,
     approver_id: managerId,
@@ -654,6 +656,7 @@ async function seedWorkflow({ userIds, vendorIds }) {
     decided_by: managerId,
     decided_at: daysAgo(8),
   });
+  if (rejectedApprovalError) fail(`Rejected approval: ${rejectedApprovalError.message}`);
 
   log(`Workflow seeded (RFQ ${rfqCompareId} has quotes ${quoteAcmeCompare}, ${quoteGlobalCompare}).`);
 }

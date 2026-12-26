@@ -42,6 +42,27 @@ class AuthSessionRepository extends BaseRepository {
     return data;
   }
 
+  async touchActiveById(sessionId, userId) {
+    const now = new Date().toISOString();
+    const { data, error } = await this.query()
+      .update({
+        last_used_at: now,
+        updated_at: now,
+      })
+      .eq('id', sessionId)
+      .eq('user_id', userId)
+      .is('revoked_at', null)
+      .gt('expires_at', now)
+      .select('*')
+      .maybeSingle();
+
+    if (error) {
+      throw new AppError(error.message, 400);
+    }
+
+    return data;
+  }
+
   async findByUserId(userId) {
     const { data, error } = await this.query()
       .select('*')
@@ -71,13 +92,6 @@ class AuthSessionRepository extends BaseRepository {
     return this.updateById(sessionId, {
       refresh_token_hash: hashToken(refreshToken),
       expires_at: expiresAt,
-      last_used_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    });
-  }
-
-  async touch(sessionId) {
-    return this.updateById(sessionId, {
       last_used_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     });

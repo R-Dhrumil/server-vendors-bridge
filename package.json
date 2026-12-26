@@ -8,6 +8,7 @@
     "dev": "nodemon server.js",
     "dev:debug": "nodemon --inspect server.js",
     "check": "node -e \"require('./src/config/env'); require('./src/app'); console.log('backend bootstrap ok')\"",
+    "db:init": "node database/init.js",
     "seed": "node scripts/seed-test-data.js",
     "seed:reset": "node scripts/seed-test-data.js --reset"
   },
@@ -28,6 +29,7 @@
     "multer": "^1.4.5-lts.1",
     "nodemailer": "^6.9.11",
     "pdfkit": "^0.14.0",
+    "pg": "^8.23.1",
     "uuid": "^9.0.1",
     "xlsx": "^0.18.5"
   },

@@ -20,6 +20,7 @@ const schema = Joi.object({
   PASSWORD_RESET_EXPIRES_IN: Joi.string().default('1h'),
   SUPABASE_URL: Joi.string().uri().required(),
   SUPABASE_SERVICE_KEY: Joi.string().min(1).required(),
+  DATABASE_URL: Joi.string().uri({ scheme: ['postgres', 'postgresql'] }).required(),
   SMTP_HOST: Joi.string().allow(''),
   SMTP_PORT: Joi.number().integer().positive().default(587),
   SMTP_USER: Joi.string().allow(''),
@@ -63,6 +64,7 @@ module.exports = {
   passwordResetExpiresIn: value.PASSWORD_RESET_EXPIRES_IN,
   supabaseUrl: value.SUPABASE_URL,
   supabaseServiceKey: value.SUPABASE_SERVICE_KEY,
+  databaseUrl: value.DATABASE_URL,
   smtp: {
     host: value.SMTP_HOST,
     port: Number(value.SMTP_PORT),
